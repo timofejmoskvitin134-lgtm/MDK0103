@@ -1,60 +1,85 @@
 package com.example.pr01.components
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.pr01.ViewModel.RecipesViewModel
-
+import androidx.compose.ui.unit.sp
+import com.example.pr01.data.Recipes
+import com.example.pr01.viewmodels.RecipesViewModel
 
 @Composable
 fun RecipeScreen(
-    modifier: Modifier = Modifier,
-    viewModel: RecipesViewModel = viewModel()
+    viewModel: RecipesViewModel,
+    onRecipeClick: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-
-    val recipesList by viewModel.recipesList.collectAsStateWithLifecycle()
+    val recipesList by viewModel.recipesList.collectAsState()
 
     LaunchedEffect(Unit) {
-        viewModel.getRecipes()
+        viewModel.getRecipeAuth()
     }
-
 
     LazyColumn(
         modifier = modifier
-            .padding(top = 64.dp)
-            .padding(horizontal = 20.dp)
-    )
-    {
-
-
-        items(recipesList) { recip ->
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(recipesList) { recipe ->
             RecipeCard(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 20.dp),
-                difficulty = recip.difficulty,
-                name = recip.name
-
+                recipe = recipe,
+                onClick = {
+                    recipe.id?.let { id ->
+                        onRecipeClick(id)
+                    }
+                }
             )
-
         }
-
     }
-
 }
 
-@Preview(device = "spec:width=411dp,height=891dp")
 @Composable
-private fun RecipeScreenPrev() {
-    RecipeScreen()
+fun RecipeCard(
+    recipe: Recipes,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(151.dp)
+            .clickable { onClick() },
+        shape = RoundedCornerShape(4.dp),
+        color = Color(0xFFFFFFFF),
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 50.dp, top = 25.dp, end = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Text(
+                text = recipe.name ?: "",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Normal,
+                color = Color(0xFF242424)
+            )
+            Text(
+                text = recipe.difficulty ?: "",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF303030)
+            )
+        }
+    }
 }

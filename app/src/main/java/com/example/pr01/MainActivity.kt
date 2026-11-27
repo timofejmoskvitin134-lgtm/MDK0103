@@ -5,15 +5,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.example.pr01.components.RecipeScreen
-import com.example.pr01.service.TokenManager
-import com.example.pr01.screens.EditRecipeScreen
-import com.example.pr01.screens.LoginScreen
-import com.example.pr01.ui.theme.Pr01Theme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pr01.ViewModel.LoginViewModel
+import com.example.pr01.screens.LoginScreen
+import com.example.pr01.screens.ProfileScreen
+import com.example.pr01.service.TokenManager
+import com.example.pr01.ui.theme.Pr01Theme
 import com.example.pr01.viewmodels.RecipesViewModel
+
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,31 +44,30 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                Color.TRANSPARENT,
+                Color.TRANSPARENT
+            )
+        )
         setContent {
             Pr01Theme {
-                var isLoggedIn by remember { mutableStateOf(false) }
-                var selectedRecipeId by remember { mutableStateOf<String?>(null) }
+                var isLoggedIn by rememberSaveable { mutableStateOf(false) }
+                val userProfile by loginViewModel.userProfile.collectAsStateWithLifecycle()
 
-                when {
-                    !isLoggedIn -> {
-                        LoginScreen(
-                            viewModel = loginViewModel,
-                            onLoginSuccess = { isLoggedIn = true }
-                        )
-                    }
-                    selectedRecipeId != null -> {
-                        EditRecipeScreen(
-                            recipeId = selectedRecipeId!!,
-                            viewModel = recipesViewModel,
-                            onNavigateBack = { selectedRecipeId = null }
-                        )
-                    }
-                    else -> {
-                        RecipeScreen(
-                            viewModel = recipesViewModel,
-                            onRecipeClick = { id -> selectedRecipeId = id }
-                        )
-                    }
+                if (!isLoggedIn) {
+                    LoginScreen(
+                        viewModel = loginViewModel,
+                        onLoginSuccess = { isLoggedIn = true }
+                    )
+                } else {
+                    ProfileScreen(
+                        profile = userProfile,
+                        onLogoutClick = {
+                            loginViewModel.logout()
+                            isLoggedIn = false
+                        }
+                    )
                 }
             }
         }

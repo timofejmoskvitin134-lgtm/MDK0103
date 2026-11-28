@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.pr01.R
+import com.example.pr01.components.ShippingAddressCard
 import com.example.pr01.data.Profile
-import com.example.pr01.utils.createPhotoUri
-import com.example.pr01.utils.rememberCameraPermissionHelper
-import com.example.pr01.utils.rememberStandardCameraLauncher
+import com.example.pr01.utils.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,9 +36,58 @@ fun ProfileScreen(
     onLogoutClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
+    // Состояния для фото профиля
     var photoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var isPhotoCaptured by rememberSaveable { mutableStateOf(false) }
+
+    // Состояние адреса доставки
+    var shippingAddress by rememberSaveable {
+        mutableStateOf("Нажмите, чтобы определить адрес доставки")
+    }
+
+    // Функция получения координат и преобразования в адрес через Geocoder
+    val loadUserAddress = {
+        shippingAddress = "Определяем местоположение..."
+        getCurrentDeviceLocation(
+            context = context,
+            onSuccess = { location ->
+                coroutineScope.launch {
+                    val decodedAddress = getAddressFromCoordinates(
+                        context = context,
+                        latitude = location.latitude,
+                        longitude = location.longitude
+                    )
+                    shippingAddress = decodedAddress
+                        ?: "Широта: ${location.latitude}, Долгота: ${location.longitude}"
+                }
+            },
+            onError = { errorMsg ->
+                shippingAddress = errorMsg
+            }
+        )
+    }
+
+    // Хелпер разрешений на геолокацию
+    val locationPermission = rememberLocationPermissionHelper(
+        onGranted = {
+            loadUserAddress()
+        },
+        onDenied = {
+            shippingAddress = "Доступ к геолокации запрещён. Нажмите, чтобы разрешить."
+            Toast.makeText(context, "Нет доступа к геолокации", Toast.LENGTH_SHORT).show()
+        }
+    )
+
+    // Автоматически запрашиваем геолокацию при открытии экрана профиля
+    LaunchedEffect(Unit) {
+        if (locationPermission.hasPermission) {
+            loadUserAddress()
+        } else {
+            locationPermission.launchPermissionRequest()
+        }
+    }
 
     val launchStandardCamera = rememberStandardCameraLauncher(
         onPhotoResult = { success ->
@@ -115,76 +164,97 @@ fun ProfileScreen(
             )
         }
     ) { innerPadding ->
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 20.dp)
         ) {
-            Box(
+            // Блок с аватаром, именем и почтой
+            Row(
                 modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFD9D9D9))
-                    .clickable {
-                        if (cameraPermission.hasPermission) {
-                            isPhotoCaptured = false
-                            val uri = createPhotoUri(context)
-                            photoUri = uri
-                            launchStandardCamera(uri)
-                        } else {
-                            cameraPermission.launchPermissionRequest()
-                        }
-                    },
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isPhotoCaptured && photoUri != null) {
-                    AsyncImage(
-                        model = photoUri,
-                        contentDescription = "User photo",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFD9D9D9))
+                        .clickable {
+                            if (cameraPermission.hasPermission) {
+                                isPhotoCaptured = false
+                                val uri = createPhotoUri(context)
+                                photoUri = uri
+                                launchStandardCamera(uri)
+                            } else {
+                                cameraPermission.launchPermissionRequest()
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isPhotoCaptured && photoUri != null) {
+                        AsyncImage(
+                            model = photoUri,
+                            contentDescription = "User photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_profile_placeholder),
+                            contentDescription = "Take photo",
+                            tint = Color(0xFF808080),
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(20.dp))
+
+                Column {
+                    val fullName = if (profile != null) {
+                        "${profile.firstName} ${profile.lastName}".trim()
+                    } else {
+                        ""
+                    }
+
+                    Text(
+                        text = fullName.ifEmpty { "Загрузка..." },
+                        fontFamily = nunitoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        lineHeight = 20.sp,
+                        color = Color(0xFF303030)
                     )
-                } else {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_profile_placeholder),
-                        contentDescription = "Take photo",
-                        tint = Color(0xFF808080),
-                        modifier = Modifier.size(36.dp)
+
+                    Spacer(modifier = Modifier.height(5.dp))
+
+                    Text(
+                        text = profile?.email ?: "",
+                        fontFamily = nunitoFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 14.sp,
+                        lineHeight = 15.sp,
+                        color = Color(0xFF808080)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(20.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            Column {
-                val fullName = if (profile != null) {
-                    "${profile.firstName} ${profile.lastName}".trim()
-                } else {
-                    ""
+            // Карточка Shipping address из макета Figma
+            ShippingAddressCard(
+                addressText = shippingAddress,
+                onClick = {
+                    if (locationPermission.hasPermission) {
+                        loadUserAddress()
+                    } else {
+                        locationPermission.launchPermissionRequest()
+                    }
                 }
-
-                Text(
-                    text = fullName.ifEmpty { "Загрузка..." },
-                    fontFamily = nunitoFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    lineHeight = 20.sp,
-                    color = Color(0xFF303030)
-                )
-
-                Spacer(modifier = Modifier.height(5.dp))
-
-                Text(
-                    text = profile?.email ?: "",
-                    fontFamily = nunitoFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 14.sp,
-                    lineHeight = 15.sp,
-                    color = Color(0xFF808080)
-                )
-            }
+            )
         }
     }
 }
